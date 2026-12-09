@@ -53,6 +53,13 @@ def publish(db, revision, expected, actor, reason="publish", target=None):
         current_by_id = {key: (seq, body) for key, seq, body in rows_at_head(db)}
         # A new value, ACL or withdrawal supersedes the historical value even during rollback.
         records = [(key, *current_by_id[key]) for key, _, _ in template if key in current_by_id]
+        # 名册逐版回退时，未到期的投袋单（reservation）必须随快照保留：单据还没到期，
+        # 对应小格不能在回退后重新报空。已结清或已撤回的单据不在当前表头，自然不会带回。
+        template_ids = {key for key, _, _ in template}
+        records.extend((key, *current_by_id[key]) for key, (_, body) in current_by_id.items()
+                       if key not in template_ids and body.get("kind") == "reservation"
+                       and body.get("state") == "held")
+        records.sort(key=lambda row: row[0])
     signature = snapshot_digest(records)
     high_water = change_number(db)
     if previous and reason == "publish" and all(

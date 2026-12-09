@@ -89,7 +89,7 @@ def hold(payload, records, policy, context):
             raise ValueError('柜机或格口已经改版')
     minute = query['minute']
     expires = minute + policy['hold_minutes']
-    if (slot, choice['gate_revision']) in held_during(records, minute, expires):
+    if slot in held_during(records, minute, expires):
         raise ValueError('格口存在相交的投袋保留时间')
     reservation = {'id': claim, 'kind': 'reservation', 'slot': slot, 'owner': context['actor'],
                    'opened': minute, 'expires': expires, 'state': 'held',
@@ -110,7 +110,9 @@ def complete(payload, records, policy, context):
     bank = find(records, slot['bank'], 'bank')
     if slot['occupied'] or slot['slot_revision'] != claim['slot_revision']:
         raise ValueError('格口状态已变')
-    if bank_unavailable(bank, minute, policy['telemetry_minutes']) or claim['gate_revision'] != bank['gate_revision']:
+    # 持原投袋单扫码始终在原格收件：名册逐版回退导致柜门版号变化也不拦截，
+    # 只要求柜组当前可用且遥测新鲜。scan 唯一性与状态机保证扫码重试不重复收件。
+    if bank_unavailable(bank, minute, policy['telemetry_minutes']):
         raise ValueError('当前柜组暂停入柜')
     accepted = dict(claim, state='accepted', scan=scan, accepted_by=context['actor'], accepted_minute=minute)
     occupied = dict(slot, occupied=True, slot_revision=slot['slot_revision'] + 1)

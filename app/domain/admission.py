@@ -26,6 +26,12 @@ def flag(value, label):
     return value
 
 
+def optional_flag(value, label, default):
+    if value is None:
+        return default
+    return flag(value, label)
+
+
 @dataclass(frozen=True)
 class Bag:
     station: str
@@ -34,6 +40,7 @@ class Bag:
     mass: int
     upright: bool
     walk: bool
+    desk_first: bool = False
 
     @classmethod
     def parse(cls, query):
@@ -43,7 +50,8 @@ class Bag:
         return cls(key(query.get('station'), '首选站'), integer(query.get('minute'), '受理分钟', 0, MAX_MINUTE),
                    tuple(integer(value, '封签袋尺寸', 30, 1500) for value in dimensions),
                    integer(query.get('mass_g'), '克重', 10, 100_000), flag(query.get('upright'), '封口朝上'),
-                   flag(query.get('allow_walk'), '允许转介'))
+                   flag(query.get('allow_walk'), '允许转介'),
+                   optional_flag(query.get('desk_first'), '值班台排头', False))
 
 
 def open_paths(records, origin, max_walk):
